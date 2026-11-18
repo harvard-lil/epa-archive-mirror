@@ -1,13 +1,48 @@
 <script lang="ts">
   import "./layout.css";
-  import favicon from "#lib/assets/favicon.svg";
+  import { browser } from "$app/env";
+  import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import type { LayoutProps } from "./$types";
 
   let { children }: LayoutProps = $props();
+
+  // The archive viewer fills the window, so it goes without the site header and footer
+  const viewingCapture = $derived(browser && page.url.searchParams.has("url"));
 </script>
 
-<svelte:head>
-  <link rel="icon" href={favicon} />
-</svelte:head>
+<!-- The page renders in one place, so it isn't recreated when switching between search and viewer -->
+<main class={viewingCapture ? undefined : "mx-auto my-10 w-full max-w-xl grow px-5 xl:px-0"}>
+  {#if !viewingCapture}
+    <h1 class="text-epa-blue mb-4 text-5xl font-bold tracking-tighter">
+      <a href={resolve("/")}>EPA Archive Mirror</a>
+    </h1>
+    <h2 class="text-epa-blue mb-4 text-lg font-medium tracking-tight hyphens-auto">
+      A mirror of the U.S. Environmental Protection Agency’s Web Archive, containing hundreds of
+      thousands of web pages, PDFs, images, videos, and datasets. Captured in October–November 2026.
+    </h2>
+  {/if}
+  {@render children()}
+</main>
 
-{@render children()}
+{#if !viewingCapture}
+  <footer class="bg-epa-blue selection:text-epa-blue selection:bg-neutral-50">
+    <div class="mx-auto my-0 max-w-xl px-5 py-10 text-sm xl:px-0">
+      <p class="text-neutral-100">Developed and maintained by the</p>
+      <div>
+        <a
+          href="https://lil.law.harvard.edu/our-work/public-data-project/"
+          title="Public Data Project"
+          draggable="false"
+        >
+          <enhanced:img
+            src="#lib/assets/public-data-project-logo.png"
+            alt="Public Data Project, Harvard Law School Library"
+            class="block invert select-none"
+            draggable="false"
+          />
+        </a>
+      </div>
+    </div>
+  </footer>
+{/if}
