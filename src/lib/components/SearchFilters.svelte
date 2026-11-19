@@ -12,7 +12,7 @@
   let { facets, filters, ontoggle }: Props = $props();
 
   const facetLabels: Record<Facet, string> = { type: "Type" };
-  const valueLabels: Record<string, string> = { HTML: "Web pages", PDF: "PDFs" };
+  const valueLabels: Record<string, string> = { HTML: "Web page", PDF: "PDF" };
 </script>
 
 {#if facets}
