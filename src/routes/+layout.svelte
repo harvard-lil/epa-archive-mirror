@@ -11,6 +11,10 @@
   const viewingCapture = $derived(browser && page.url.searchParams.has("url"));
 </script>
 
+<svelte:head>
+  <title>EPA Archive Mirror</title>
+</svelte:head>
+
 <!-- The page renders in one place, so it isn't recreated when switching between search and viewer -->
 <main class={viewingCapture ? undefined : "mx-auto my-10 w-full max-w-xl grow px-5 xl:px-0"}>
   {#if !viewingCapture}
