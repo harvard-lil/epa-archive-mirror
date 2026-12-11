@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { ARCHIVE_COLLECTION_URL } from "$app/env/public";
+  import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import type { ResolvedPathname } from "$app/types";
   import { ArrowLeft, LoaderCircle } from "@lucide/svelte";
+  import { viewerUrl } from "#lib/search/search-url.ts";
 
   interface Props {
     url: string;
@@ -67,6 +69,15 @@
   function reportMissingPage(reportedUrl: string) {
     // Pages in the replay frame can send this, so only web addresses are followed
     if (missingUrl === null && isHttpAddress(reportedUrl)) missingUrl = reportedUrl;
+  }
+
+  // Shallow, so the props and the replay stay as they are; the frame's own history entries handle Back
+  function showInAddressBar(replayed: ReplayLocation) {
+    const capture = replayed.ts && /^\d+$/.test(replayed.ts) ? replayed.ts : undefined;
+    // A linked page may be in another WACZ, so the hint only applies to the page first opened
+    const address = viewerUrl(replayed.url, capture, replayed.url === url ? wacz : undefined);
+    if (address === location.pathname + location.search) return;
+    void goto(address, { shallow: true, replace: true });
   }
 
   $effect(() => {
@@ -243,9 +254,10 @@
       if (message.type === "urlchange" && message.url) {
         if (message.replayNotFoundError) return reportMissingPage(message.url);
         if (message.url === missingUrl) return;
-        // Any other page, such as the one "Go back" returns to, means the visitor has moved on
+        // Any other page means the visitor has moved on
         missingUrl = null;
         replayLocation = { url: message.url, ts: message.ts };
+        showInAddressBar(replayLocation);
       } else if (message.type === "page-loading" && message.loading) {
         // Its "finished" signal fires on a timer during slow loads, so the frames are checked instead
         if (Date.now() - downloadClickedAt > downloadClickWindowMs) startLoading();
@@ -375,7 +387,7 @@
               aria-hidden="true"
             />
             <p>
-              This resource is not part of the archive. Redirecting to the live URL:<br />
+              <b>This resource is not part of the archive. Redirecting to the live URL:</b><br />
               <a class="break-all underline" href={missingUrl} rel="external">{missingUrl}</a>
             </p>
           </div>

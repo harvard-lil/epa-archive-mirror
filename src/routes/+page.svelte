@@ -162,7 +162,7 @@
     </p>
   {/if}
 
-  <div class="mt-8">
+  <div class="mt-4">
     {#if searching || (!index && !indexError && (urlQuery || hasFacetFilters(urlFilters)))}
       <SearchResultsSkeleton />
     {:else if outcome}

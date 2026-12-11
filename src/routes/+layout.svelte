@@ -26,10 +26,12 @@
     </h1>
     <p class="text-epa-blue mb-8 text-xl font-normal tracking-tight hyphens-auto">
       This is a mirror of the U.S. Environmental Protection Agency’s Web Archive, captured in
-      October–December 2026. <a
+      October–December 2026 by the <a
         class="underline"
-        href="https://source.coop/harvard-lil/epa-archive/"
+        href="https://lil.law.harvard.edu/our-work/public-data-project/">Public Data Project</a
       >
+      at Harvard Law School Library.
+      <a class="underline" href="https://source.coop/harvard-lil/epa-archive/">
         Access the data
       </a>.
     </p>

@@ -11,7 +11,7 @@
 
   let { facets, filters, ontoggle }: Props = $props();
 
-  const facetLabels: Record<Facet, string> = { type: "Type" };
+  const facetLabels: Record<Facet, string> = { type: "Document type" };
   const valueLabels: Record<string, string> = { HTML: "Web page", PDF: "PDF" };
 </script>
 
@@ -22,7 +22,7 @@
         <legend class="float-left mr-1 font-bold">{facetLabels[facet as Facet]}</legend>
         {#each values as [value, documentCount] (value)}
           <label
-            class="group has-checked:border-epa-blue has-checked:bg-epa-blue has-focus-visible:outline-epa-blue flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-400 bg-neutral-100 px-3 py-1 select-none hover:border-neutral-800 has-checked:text-neutral-100 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 motion-safe:transition-colors"
+            class="group has-checked:border-epa-blue has-checked:bg-epa-blue has-focus-visible:outline-epa-blue flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-100 px-3 py-1 select-none has-checked:text-neutral-100 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 motion-safe:transition-colors"
           >
             <input
               type="checkbox"
@@ -37,7 +37,7 @@
               aria-hidden="true"
             />
             {valueLabels[value] ?? value}
-            <span class="text-xs tabular-nums opacity-70">{documentCount.toLocaleString()}</span>
+            <span class="text-xs tabular-nums">{documentCount.toLocaleString()}</span>
           </label>
         {/each}
       </fieldset>
