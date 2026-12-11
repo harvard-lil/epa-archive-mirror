@@ -29,7 +29,7 @@
   <button
     type="submit"
     {disabled}
-    class="bg-epa-blue focus-visible:outline-epa-blue flex shrink-0 cursor-pointer items-center gap-2 rounded-r-lg border-2 border-neutral-800 px-6 font-semibold tracking-tight text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:bg-neutral-400 motion-safe:transition-colors"
+    class="bg-epa-blue focus-visible:outline-epa-blue flex shrink-0 cursor-pointer items-center gap-2 rounded-r-lg border-2 border-neutral-800 px-6 font-bold tracking-tight text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:bg-neutral-400 motion-safe:transition-colors"
   >
     <Search size={20} strokeWidth={2.5} aria-hidden="true" />
     <span class="max-sm:sr-only">Search</span>

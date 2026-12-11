@@ -341,7 +341,7 @@
       <p class="flex min-w-0 flex-1 items-baseline justify-between gap-6">
         <span class="truncate font-mono text-xs" title={shownUrl}>{shownUrl}</span>
         {#if captureDate && !notCaptured}
-          <span class="shrink-0 text-xs font-bold max-md:hidden">Captured {captureDate}</span>
+          <span class="shrink-0 text-xs max-md:hidden"><b>Captured:</b> {captureDate}</span>
         {/if}
       </p>
     {/if}
