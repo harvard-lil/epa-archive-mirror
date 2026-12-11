@@ -3,22 +3,14 @@
 
 @import "@fontsource-variable/public-sans";
 @import "@fontsource-variable/public-sans/wght-italic";
+@import "@fontsource/ibm-plex-mono";
 
 @theme {
   --font-sans: "Public Sans Variable", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
 
-  --color-epa-blue: oklch(54.43% 0.1561 250.57);
-  --color-epa-blue-dark: oklch(42% 0.125 251);
-  --color-epa-blue-light: oklch(95% 0.02 250);
-  --color-epa-green: oklch(65.93% 0.1865 136.18);
-  --color-noise-yellow: oklch(78.79% 0.1594 83.78);
-
-  /* --color-toxic-red: oklch(68.28% 0.2012 43.13);
-  --color-radiation-red: oklch(64.6% 0.2251 31.03);
-  --color-technology-purple: oklch(44.4% 0.1914 315.57);
-  --color-water-blue: oklch(56.52% 0.0964 196.24);
-  --color-pesticides-green: oklch(58.89% 0.126 108.68);
-  --color-solid-waste-brown: oklch(56.17% 0.1573 45.27); */
+  --color-epa-blue: oklch(46.64% 0.1927 257.35);
+  --color-noise-yellow: oklch(80.54% 0.1919 79.89);
 }
 
 @layer base {
@@ -29,6 +21,6 @@
   body {
     @apply flex min-h-dvh flex-col;
     @apply bg-neutral-100 text-neutral-800;
-    @apply selection:bg-neutral-800 selection:text-neutral-100;
+    @apply selection:bg-epa-blue selection:text-neutral-100 selection:decoration-neutral-100;
   }
 }

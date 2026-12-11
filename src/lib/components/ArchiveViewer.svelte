@@ -296,10 +296,10 @@
 
 <div class="fixed inset-0 flex flex-col bg-neutral-100">
   <header
-    class="bg-epa-blue-dark flex shrink-0 items-center gap-2 px-2 py-1.5 text-sm text-neutral-100 selection:bg-neutral-100 selection:text-neutral-800 sm:gap-3 sm:px-3"
+    class="text-epa-blue flex shrink-0 items-center gap-2 border-b-2 border-neutral-800 bg-neutral-100 px-2 py-1.5 text-sm sm:gap-3"
   >
     <a
-      class="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 font-bold tracking-tight hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-neutral-100 motion-safe:transition-colors"
+      class="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 font-bold tracking-tight hover:bg-neutral-800/15 focus-visible:outline-2 focus-visible:outline-neutral-100 motion-safe:transition-colors"
       href={searchHref}
       title="Back to search"
     >
@@ -307,7 +307,7 @@
       <span class="max-sm:sr-only">EPA Archive Mirror</span>
     </a>
     {#if isWebAddress}
-      <span class="h-5 w-px shrink-0 bg-white/30" aria-hidden="true"></span>
+      <span class="h-5 w-px shrink-0 bg-neutral-100/30" aria-hidden="true"></span>
       <p class="flex min-w-0 flex-1 items-center gap-2">
         {#if notCaptured}
           <span
@@ -317,7 +317,7 @@
             ></span
           >
         {:else}
-          <span class="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-xs font-semibold"
+          <span class="shrink-0 rounded-full bg-neutral-100/15 px-2 py-0.5 text-xs font-semibold"
             >Archived<span class="sr-only">&nbsp;page</span></span
           >
         {/if}
@@ -327,7 +327,7 @@
         {/if}
       </p>
       <a
-        class="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-neutral-100 motion-safe:transition-colors"
+        class="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 hover:bg-neutral-100/15 focus-visible:outline-2 focus-visible:outline-neutral-100 motion-safe:transition-colors"
         href={shownUrl}
         target="_blank"
         rel="external noopener"
@@ -349,7 +349,7 @@
       {#if loaded}
         <iframe
           bind:this={replayFrame}
-          class="absolute inset-0 h-full w-full border-0 bg-white"
+          class="absolute inset-0 h-full w-full border-0 bg-neutral-100"
           src={frameSource}
           title="Archived page"
           allow="autoplay *; fullscreen"

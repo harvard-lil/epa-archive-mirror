@@ -21,19 +21,24 @@
 <!-- The page renders in one place, so it isn't recreated when switching between search and viewer -->
 <main class={viewingCapture ? undefined : "mx-auto my-10 w-full max-w-xl grow px-5 xl:px-0"}>
   {#if !viewingCapture}
-    <h1 class="text-epa-blue mb-4 text-5xl font-bold tracking-tighter">
+    <h1 class="text-epa-blue mb-6 text-5xl font-bold tracking-tighter">
       <a href={resolve("/")}>EPA Archive Mirror</a>
     </h1>
-    <h2 class="text-epa-blue mb-4 text-lg font-medium tracking-tight hyphens-auto">
-      A mirror of the U.S. Environmental Protection Agency’s Web Archive, containing hundreds of
-      thousands of web pages, PDFs, images, videos, and datasets. Captured in October–November 2026.
-    </h2>
+    <p class="text-epa-blue mb-8 text-xl font-normal tracking-tight hyphens-auto">
+      This is a mirror of the U.S. Environmental Protection Agency’s Web Archive, captured in
+      October–December 2026. <a
+        class="underline"
+        href="https://source.coop/harvard-lil/epa-archive/"
+      >
+        Access the data
+      </a>.
+    </p>
   {/if}
   {@render children()}
 </main>
 
 {#if !viewingCapture}
-  <footer class="bg-epa-blue selection:text-epa-blue selection:bg-neutral-50">
+  <footer class="bg-epa-blue selection:text-epa-blue selection:bg-neutral-100">
     <div class="mx-auto my-0 max-w-xl px-5 py-10 text-sm xl:px-0">
       <p class="text-neutral-100">Developed and maintained by the</p>
       <div>

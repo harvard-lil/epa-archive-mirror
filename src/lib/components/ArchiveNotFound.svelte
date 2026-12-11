@@ -52,7 +52,7 @@
 </script>
 
 <section
-  class="mx-auto max-w-xl rounded-xl border border-neutral-300 bg-white p-6 shadow-lg sm:p-10"
+  class="mx-auto max-w-xl rounded-xl border border-neutral-300 bg-neutral-100 p-6 shadow-lg sm:p-10"
   aria-labelledby="not-found-heading"
 >
   <FileQuestionMark size={40} strokeWidth={1.5} class="text-epa-blue mb-4" aria-hidden="true" />
@@ -70,7 +70,7 @@
   <div class="flex flex-wrap gap-3">
     <button
       type="button"
-      class="bg-epa-blue hover:bg-epa-blue-dark focus-visible:outline-epa-blue flex cursor-pointer items-center gap-2 rounded-lg px-5 py-2 font-semibold text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-colors"
+      class="bg-epa-blue focus-visible:outline-epa-blue flex cursor-pointer items-center gap-2 rounded-lg px-5 py-2 font-semibold text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-colors"
       onclick={() => history.back()}
     >
       <ArrowLeft size={18} strokeWidth={2.5} aria-hidden="true" />

@@ -19,10 +19,10 @@
   <div class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
     {#each Object.entries(facets) as [facet, values] (facet)}
       <fieldset class="flex flex-wrap items-center gap-2">
-        <legend class="float-left mr-1 font-semibold">{facetLabels[facet as Facet]}</legend>
+        <legend class="float-left mr-1 font-bold">{facetLabels[facet as Facet]}</legend>
         {#each values as [value, documentCount] (value)}
           <label
-            class="group has-checked:border-epa-blue has-checked:bg-epa-blue has-focus-visible:outline-epa-blue flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-400 bg-white px-3 py-1 select-none hover:border-neutral-800 has-checked:text-neutral-100 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 motion-safe:transition-colors"
+            class="group has-checked:border-epa-blue has-checked:bg-epa-blue has-focus-visible:outline-epa-blue flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-400 bg-neutral-100 px-3 py-1 select-none hover:border-neutral-800 has-checked:text-neutral-100 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 motion-safe:transition-colors"
           >
             <input
               type="checkbox"
