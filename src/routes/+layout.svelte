@@ -55,6 +55,18 @@
           />
         </a>
       </div>
+      <p class="mt-2 text-xs text-neutral-100">
+        Web archive playback uses
+        <a class="underline" href="https://replayweb.page">ReplayWeb.page</a>
+        {__REPLAYWEBPAGE_VERSION__} (<a
+          class="underline"
+          href="https://github.com/webrecorder/replayweb.page/tree/v{__REPLAYWEBPAGE_VERSION__}"
+          >source</a
+        >) by Webrecorder, unmodified, under the
+        <a class="underline" href="https://www.gnu.org/licenses/agpl-3.0.html">
+          GNU Affero General Public License 3.0
+        </a>.
+      </p>
     </div>
   </footer>
 {/if}
