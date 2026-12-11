@@ -3,7 +3,7 @@
   import { ARCHIVE_COLLECTION_URL } from "$app/env/public";
   import { resolve } from "$app/paths";
   import type { ResolvedPathname } from "$app/types";
-  import { ArrowLeft, ExternalLink, LoaderCircle } from "@lucide/svelte";
+  import { ArrowLeft, LoaderCircle } from "@lucide/svelte";
   import ArchiveNotFound from "./ArchiveNotFound.svelte";
 
   interface Props {
@@ -25,6 +25,7 @@
   let loaded = $state(false);
   let loadError = $state<string | null>(null);
   let replayFrame = $state<HTMLIFrameElement>();
+  let collectionSource = $state<string>();
   let waczHashes = $state.raw(new Map<string, string>());
   // Updated as the visitor follows links inside the archived page
   let replayLocation = $state<ReplayLocation | null>(null);
@@ -69,7 +70,7 @@
   // The address ReplayWeb.page's own embed element gives its replay app, plus the WACZ to look in first
   const frameSource = $derived.by(() => {
     const settings = new URLSearchParams({
-      source: new URL(ARCHIVE_COLLECTION_URL, location.href).href,
+      source: collectionSource ?? new URL(ARCHIVE_COLLECTION_URL, location.href).href,
       customColl: "",
       config: "",
       basePageUrl: new URL(resolve("/"), location.href).href,
@@ -147,21 +148,33 @@
     loadStartedUnreadable = Boolean(replayed) && !documentAtLoadStart;
   }
 
-  // Hashes identify WACZs in replay addresses; without them ReplayWeb.page searches every WACZ instead
-  async function loadWaczHashes(): Promise<Map<string, string>> {
+  // ReplayWeb.page stores a collection by its address and never rereads it, so each version gets its own
+  async function loadCollection(): Promise<{ source: string; waczHashes: Map<string, string> }> {
+    const source = new URL(ARCHIVE_COLLECTION_URL, location.href);
     try {
-      const response = await fetch(ARCHIVE_COLLECTION_URL);
-      const collection = (await response.json()) as {
+      const response = await fetch(source);
+      const text = await response.text();
+      const collection = JSON.parse(text) as {
         resources?: { name?: string; hash?: string }[];
       };
-      return new Map(
+      source.searchParams.set("v", await fingerprint(text));
+      // Hashes identify WACZs in replay addresses; without them ReplayWeb.page searches every WACZ instead
+      const waczHashes = new Map(
         (collection.resources ?? []).flatMap((resource) =>
           resource.name && resource.hash ? [[resource.name, resource.hash.split(":").at(-1)!]] : []
         )
       );
+      return { source: source.href, waczHashes };
     } catch {
-      return new Map();
+      return { source: source.href, waczHashes: new Map() };
     }
+  }
+
+  async function fingerprint(text: string): Promise<string> {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(digest).slice(0, 8), (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
   }
 
   // The frame must wait until the worker is active, or Firefox sends its first request to the server
@@ -182,9 +195,10 @@
   }
 
   onMount(() => {
-    Promise.all([activateServiceWorker(), loadWaczHashes()]).then(
-      ([, hashes]) => {
-        waczHashes = hashes;
+    Promise.all([activateServiceWorker(), loadCollection()]).then(
+      ([, collection]) => {
+        collectionSource = collection.source;
+        waczHashes = collection.waczHashes;
         loaded = true;
       },
       (error) => (loadError = String(error))
@@ -296,46 +310,23 @@
 
 <div class="fixed inset-0 flex flex-col bg-neutral-100">
   <header
-    class="text-epa-blue flex shrink-0 items-center gap-2 border-b-2 border-neutral-800 bg-neutral-100 px-2 py-1.5 text-sm sm:gap-3"
+    class="bg-epa-blue selection:text-epa-blue flex shrink-0 items-center gap-6 border-b-2 border-neutral-800 px-4 py-3 text-sm text-neutral-100 selection:bg-neutral-100"
   >
     <a
-      class="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 font-bold tracking-tight hover:bg-neutral-800/15 focus-visible:outline-2 focus-visible:outline-neutral-100 motion-safe:transition-colors"
+      class="flex shrink-0 items-center gap-1.5 font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-neutral-100 motion-safe:transition-colors"
       href={searchHref}
       title="Back to search"
     >
       <ArrowLeft size={16} strokeWidth={2.5} aria-hidden="true" />
-      <span class="max-sm:sr-only">EPA Archive Mirror</span>
+      <h1>EPA Archive Mirror</h1>
     </a>
     {#if isWebAddress}
-      <span class="h-5 w-px shrink-0 bg-neutral-100/30" aria-hidden="true"></span>
-      <p class="flex min-w-0 flex-1 items-center gap-2">
-        {#if notCaptured}
-          <span
-            class="bg-noise-yellow shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold text-neutral-900"
-            ><span class="max-sm:hidden">Not in the archive</span><span class="sm:hidden"
-              >Not archived</span
-            ></span
-          >
-        {:else}
-          <span class="shrink-0 rounded-full bg-neutral-100/15 px-2 py-0.5 text-xs font-semibold"
-            >Archived<span class="sr-only">&nbsp;page</span></span
-          >
-        {/if}
-        <span class="truncate" title={shownUrl}>{shownUrl}</span>
+      <p class="flex min-w-0 flex-1 items-baseline justify-between gap-6">
+        <span class="truncate font-mono text-xs" title={shownUrl}>{shownUrl}</span>
         {#if captureDate && !notCaptured}
-          <span class="shrink-0 text-neutral-300 max-md:hidden">Captured {captureDate}</span>
+          <span class="shrink-0 text-xs font-bold max-md:hidden">Captured {captureDate}</span>
         {/if}
       </p>
-      <a
-        class="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 hover:bg-neutral-100/15 focus-visible:outline-2 focus-visible:outline-neutral-100 motion-safe:transition-colors"
-        href={shownUrl}
-        target="_blank"
-        rel="external noopener"
-        title="Open the live page in a new tab"
-      >
-        <span class="max-sm:sr-only">Live page</span>
-        <ExternalLink size={14} strokeWidth={2.5} aria-hidden="true" />
-      </a>
     {/if}
   </header>
 
