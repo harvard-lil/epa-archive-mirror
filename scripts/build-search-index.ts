@@ -77,9 +77,10 @@ class FacetCodes {
     Map<string, number>
   >;
 
-  codeFor(facet: Facet, value: string): number {
+  codeFor(facet: Facet, value: string, counted: boolean): number {
     if (!this.codes[facet].has(value)) this.codes[facet].set(value, this.codes[facet].size);
-    this.counts[facet].set(value, (this.counts[facet].get(value) ?? 0) + 1);
+    const count = this.counts[facet].get(value) ?? 0;
+    this.counts[facet].set(value, counted ? count + 1 : count);
     return this.codes[facet].get(value)!;
   }
 
@@ -160,7 +161,8 @@ async function main() {
     if (errorPage) errorPageCount++;
     insertFts.run(id, document.title, text);
     if (!errorPage) addDocumentWords(wordCounts, `${document.title} ${text}`);
-    insertFacet.run(id, facetCodes.codeFor("type", document.type), errorPage ? 1 : 0);
+    // Searches leave out error pages, so the counts shown beside filters do too
+    insertFacet.run(id, facetCodes.codeFor("type", document.type, !errorPage), errorPage ? 1 : 0);
 
     const filePath = documentFilePath(id);
     if (id === 1 || id % 1000 === 0) mkdirSync(path.dirname(filePath), { recursive: true });
