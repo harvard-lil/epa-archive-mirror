@@ -4,7 +4,6 @@
   import { resolve } from "$app/paths";
   import type { ResolvedPathname } from "$app/types";
   import { ArrowLeft, LoaderCircle } from "@lucide/svelte";
-  import ArchiveNotFound from "./ArchiveNotFound.svelte";
 
   interface Props {
     url: string;
@@ -37,6 +36,7 @@
   const slowLoadSeconds = 8;
   // Fails open if ReplayWeb.page's frames ever change shape and the archived page can't be found
   const maximumLoadingSeconds = 90;
+  const missingPageRedirectSeconds = 5;
   let documentAtLoadStart: Document | null = null;
   let loadStartedUnreadable = false;
   let loadStartedAt = 0;
@@ -51,20 +51,35 @@
 
   const replayBase = resolve("/replay/[file]", { file: "sw.js" }).replace(/sw\.js$/, "");
 
-  const isWebAddress = $derived.by(() => {
-    try {
-      return ["http:", "https:"].includes(new URL(url).protocol);
-    } catch {
-      return false;
-    }
-  });
+  const isWebAddress = $derived(isHttpAddress(url));
   const shownUrl = $derived(missingUrl ?? replayLocation?.url ?? url);
   const notCaptured = $derived(missingUrl !== null);
   const captureDate = $derived(formatCaptureDate(replayLocation?.ts ?? ts));
 
+  function isHttpAddress(address: string): boolean {
+    try {
+      return ["http:", "https:"].includes(new URL(address).protocol);
+    } catch {
+      return false;
+    }
+  }
+
   function reportMissingPage(reportedUrl: string) {
-    // The panel covers the page, so a second report can only be about the same missing page
-    if (missingUrl === null) missingUrl = reportedUrl;
+    // Pages in the replay frame can send this, so only web addresses are followed
+    if (missingUrl === null && isHttpAddress(reportedUrl)) missingUrl = reportedUrl;
+  }
+
+  $effect(() => {
+    const liveUrl = missingUrl;
+    if (liveUrl === null) return;
+    // Replacing the viewer's history entry lets Back return to the search instead of redirecting again
+    const timer = setTimeout(() => location.replace(liveUrl), missingPageRedirectSeconds * 1000);
+    return () => clearTimeout(timer);
+  });
+
+  // Back from the live page restores this page from the browser's cache, still showing the notice
+  function onPageShow(event: PageTransitionEvent) {
+    if (event.persisted && missingUrl !== null) location.replace(searchHref);
   }
 
   // The address ReplayWeb.page's own embed element gives its replay app, plus the WACZ to look in first
@@ -308,6 +323,8 @@
   }
 </script>
 
+<svelte:window onpageshow={onPageShow} />
+
 <div class="fixed inset-0 flex flex-col bg-neutral-100">
   <header
     class="bg-epa-blue selection:text-epa-blue flex shrink-0 items-center gap-6 border-b-2 border-neutral-800 px-4 py-3 text-sm text-neutral-100 selection:bg-neutral-100"
@@ -335,7 +352,6 @@
   {:else if loadError}
     <p class="p-4">Could not load the archive viewer: {loadError}</p>
   {:else}
-    <!-- The replay stays loaded under the panel, so going back returns to the previous capture -->
     <div class="relative min-h-0 flex-1">
       {#if loaded}
         <iframe
@@ -348,8 +364,21 @@
         ></iframe>
       {/if}
       {#if missingUrl !== null}
-        <div class="absolute inset-0 overflow-auto bg-neutral-100 px-5 py-10 sm:py-16">
-          <ArchiveNotFound url={missingUrl} />
+        <div
+          class="absolute inset-0 grid place-items-center bg-neutral-100 p-4 text-center"
+          role="status"
+        >
+          <div class="flex max-w-xl flex-col items-center gap-3">
+            <LoaderCircle
+              size={32}
+              class="text-epa-blue motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+            <p>
+              This resource is not part of the archive. Redirecting to the live URL:<br />
+              <a class="break-all underline" href={missingUrl} rel="external">{missingUrl}</a>
+            </p>
+          </div>
         </div>
       {:else if pageLoading}
         <div
@@ -362,10 +391,10 @@
               class="text-epa-blue motion-safe:animate-spin"
               aria-hidden="true"
             />
-            <p class="font-semibold">Loading the archived page…</p>
+            <p>Loading the archived page…</p>
             {#if slowLoad}
               <p class="max-w-sm text-sm text-neutral-600">
-                Large pages and PDFs can take a little longer.
+                Large files such as PDFs may take a while to load.
               </p>
             {/if}
           </div>
