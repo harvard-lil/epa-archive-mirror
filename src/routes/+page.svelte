@@ -14,8 +14,10 @@
   } from "#lib/search/search-index.ts";
   import { searchArchive, type SearchOutcome, type SearchResult } from "#lib/search/search.ts";
   import { searchUrl } from "#lib/search/search-url.ts";
+  import { shuffledFeaturedResults } from "#lib/search/featured.ts";
   import { RecentSearches } from "#lib/search/recent-searches.ts";
   import SearchBar from "#lib/components/SearchBar.svelte";
+  import SearchResultItem from "#lib/components/SearchResult.svelte";
   import SearchResults from "#lib/components/SearchResults.svelte";
   import SearchResultsSkeleton from "#lib/components/SearchResultsSkeleton.svelte";
   import SearchFilters from "#lib/components/SearchFilters.svelte";
@@ -27,8 +29,9 @@
   let results = $state.raw<SearchResult[]>([]);
   let searching = $state(false);
   let searchError = $state<string | null>(null);
-  let queryInput = $state("");
   let latestSearchId = 0;
+  // Shuffled in the browser only, so prerendered HTML never disagrees with the order shown
+  const featuredResults = browser ? shuffledFeaturedResults() : [];
 
   // Returning to a search shows it at once, including results loaded with "More results"
   const recentSearches = new RecentSearches(20);
@@ -52,6 +55,8 @@
     browser ? (page.url.searchParams.get("wacz") ?? undefined) : undefined
   );
   const urlQuery = $derived(browser ? (page.url.searchParams.get("q") ?? "") : "");
+  // Follows the address, and typing overrides it until the address changes
+  let queryInput = $derived(urlQuery);
   const urlExact = $derived(browser && page.url.searchParams.has("exact"));
   const urlFilters = $derived.by(() => {
     const filters: Filters = {};
@@ -67,7 +72,10 @@
   function toggleFilter(facet: Facet, value: string, selected: boolean) {
     const values = (urlFilters[facet] ?? []).filter((existing) => existing !== value);
     if (selected) values.push(value);
-    goto(searchUrl(urlQuery, { ...urlFilters, [facet]: values }), { reset: false });
+    // What's typed but not yet submitted is searched too, instead of being replaced by the last search
+    const query = queryInput.trim();
+    const exact = urlExact && query === urlQuery;
+    goto(searchUrl(query, { ...urlFilters, [facet]: values }, exact), { reset: false });
   }
 
   async function runSearch(
@@ -127,7 +135,6 @@
   });
 
   $effect(() => {
-    queryInput = urlQuery;
     if (index && viewedUrl === null) runSearch(index, urlQuery, urlFilters, urlExact);
   });
 </script>
@@ -167,6 +174,13 @@
       <SearchResultsSkeleton />
     {:else if outcome}
       <SearchResults {outcome} {results} filters={urlFilters} onloadmore={loadMore} />
+    {:else if !urlQuery && !hasFacetFilters(urlFilters) && featuredResults.length}
+      <p class="text-sm">Highlights from the archive:</p>
+      <ol>
+        {#each featuredResults as result (result.id)}
+          <SearchResultItem {result} />
+        {/each}
+      </ol>
     {/if}
   </div>
 {/if}

@@ -57,7 +57,7 @@
           />
         </a>
       </div>
-      <p class="mt-2 text-xs text-neutral-100">
+      <p class="text-xs text-neutral-100">
         Web archive playback uses
         <a class="underline" href="https://replayweb.page">ReplayWeb.page</a>
         {__REPLAYWEBPAGE_VERSION__} (<a
