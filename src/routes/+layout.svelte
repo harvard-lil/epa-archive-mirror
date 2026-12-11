@@ -1,5 +1,7 @@
 <script lang="ts">
   import "./layout.css";
+  import favicon from "#lib/assets/favicon.svg";
+
   import { browser } from "$app/env";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -13,6 +15,7 @@
 
 <svelte:head>
   <title>EPA Archive Mirror</title>
+  <link rel="icon" href={favicon} />
 </svelte:head>
 
 <!-- The page renders in one place, so it isn't recreated when switching between search and viewer -->
