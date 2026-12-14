@@ -4,6 +4,7 @@ import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { createGunzip, gzipSync } from "node:zlib";
+import { addressBucket, addressKey } from "../src/lib/search/addresses.ts";
 import { isErrorPage } from "./error-pages.ts";
 import type { DocumentRecord } from "./wacz.ts";
 
@@ -16,6 +17,7 @@ Writes into the output directory:
   search.sqlite3                 Full-text index (FTS5) and filter values
   documents/<id / 1000>/<id>.json.gz   Each document's metadata and text, for results and excerpts
   words.tsv.gz                   Words found in at least 5 documents, with document counts, for spelling suggestions
+  urls/<hash prefix>.json.gz     Document ids by address, including addresses that redirect, for pasted addresses
 
 Options:
   --documents <path>      Gzipped JSON lines file written by extract-text.ts (required)
@@ -44,6 +46,7 @@ const outputDir = path.resolve(options.output);
 const databasePath = path.join(outputDir, "search.sqlite3");
 const documentsDir = path.join(outputDir, "documents");
 const wordListPath = path.join(outputDir, "words.tsv.gz");
+const addressesDir = path.join(outputDir, "urls");
 const maxChars = Number(options["max-chars"]);
 const pageSize = Number(options["page-size"]);
 
@@ -114,6 +117,36 @@ function writeWordList(wordCounts: Map<string, number>): number {
   return kept.length;
 }
 
+class AddressIds {
+  private ownIds = new Map<string, number>();
+  private redirectIds = new Map<string, number>();
+
+  add(id: number, url: string, redirectSources: string[] = []): void {
+    const ownKey = addressKey(url);
+    if (ownKey && !this.ownIds.has(ownKey)) this.ownIds.set(ownKey, id);
+    for (const source of redirectSources) {
+      const key = addressKey(source);
+      if (key && !this.redirectIds.has(key)) this.redirectIds.set(key, id);
+    }
+  }
+
+  // Let a page's own address win over another page's redirect from it
+  async write(): Promise<{ addressCount: number; fileCount: number }> {
+    const merged = new Map([...this.redirectIds, ...this.ownIds]);
+    const buckets = new Map<string, Record<string, number>>();
+    for (const [key, id] of merged) {
+      const bucket = await addressBucket(key);
+      if (!buckets.has(bucket)) buckets.set(bucket, {});
+      buckets.get(bucket)![key] = id;
+    }
+    mkdirSync(addressesDir, { recursive: true });
+    for (const [bucket, ids] of buckets) {
+      writeFileSync(path.join(addressesDir, `${bucket}.json.gz`), gzipSync(JSON.stringify(ids)));
+    }
+    return { addressCount: merged.size, fileCount: buckets.size };
+  }
+}
+
 function documentFilePath(id: number): string {
   return path.join(documentsDir, String(Math.floor(id / 1000)), `${id}.json.gz`);
 }
@@ -125,6 +158,7 @@ async function main() {
   mkdirSync(outputDir, { recursive: true });
   rmSync(databasePath, { force: true });
   rmSync(documentsDir, { recursive: true, force: true });
+  rmSync(addressesDir, { recursive: true, force: true });
 
   const db = new DatabaseSync(databasePath);
   // sql.js-httpvfs reads the file directly, so it needs the default rollback journal rather than WAL
@@ -142,6 +176,7 @@ async function main() {
   const insertFacet = db.prepare("INSERT INTO facets VALUES (?, ?, ?)");
   const facetCodes = new FacetCodes();
   const wordCounts = new Map<string, number>();
+  const addressIds = new AddressIds();
 
   let id = 0;
   let documentBytes = 0;
@@ -153,14 +188,17 @@ async function main() {
   });
   for await (const line of lines) {
     if (!line) continue;
-    const document = JSON.parse(line) as DocumentRecord;
+    const { redirectSources, ...document } = JSON.parse(line) as DocumentRecord;
     const text = maxChars > 0 ? document.text.slice(0, maxChars) : document.text;
     id++;
 
     const errorPage = isErrorPage(document);
     if (errorPage) errorPageCount++;
     insertFts.run(id, document.title, text);
-    if (!errorPage) addDocumentWords(wordCounts, `${document.title} ${text}`);
+    if (!errorPage) {
+      addDocumentWords(wordCounts, `${document.title} ${text}`);
+      addressIds.add(id, document.url, redirectSources);
+    }
     // Searches leave out error pages, so the counts shown beside filters do too
     insertFacet.run(id, facetCodes.codeFor("type", document.type, !errorPage), errorPage ? 1 : 0);
 
@@ -180,6 +218,7 @@ async function main() {
   db.exec("COMMIT");
   const wordCount = writeWordList(wordCounts);
   wordCounts.clear();
+  const { addressCount, fileCount } = await addressIds.write();
 
   console.log(`Inserted ${id} documents, ${errorPageCount} of them error pages (${elapsed()})`);
   console.log(`Merging the full-text index (${elapsed()})`);
@@ -193,6 +232,7 @@ async function main() {
   console.log(`Wrote ${databasePath} (${databaseMegabytes} MB)`);
   console.log(`Wrote ${id} document files to ${documentsDir} (${documentMegabytes} MB)`);
   console.log(`Wrote ${wordCount} words to ${wordListPath}`);
+  console.log(`Wrote ${addressCount} addresses to ${fileCount} files in ${addressesDir}`);
   console.log(`Finished in ${elapsed()}`);
 }
 

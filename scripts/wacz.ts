@@ -14,6 +14,8 @@ export interface DocumentRecord {
   type: DocumentType;
   host: string;
   text: string;
+  /** Listed addresses that were captured only as redirects to this page */
+  redirectSources?: string[];
 }
 
 export interface PageInfo {

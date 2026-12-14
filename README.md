@@ -53,7 +53,7 @@ The index is built offline from a local copy of the EPA Archive Mirror web archi
    npm run build:search-index -- --documents documents.jsonl.gz --output search-index
    ```
 
-3. Upload the contents of `search-index/`, along with `documents.jsonl.gz`, to the search index directory in your production environment. On Source Cooperative, this is [`_search/`](https://source.coop/harvard-lil/epa-archive/_search/).:
+3. Upload the contents of `search-index/`, along with `documents.jsonl.gz`, to the search index directory in your production environment. On Source Cooperative, this is [`_search/`](https://source.coop/harvard-lil/epa-archive/_search/).
 
 ## Deploying
 

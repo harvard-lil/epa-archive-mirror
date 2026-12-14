@@ -1,5 +1,6 @@
 import sqliteWorkerUrl from "sql.js-httpvfs/dist/sqlite.worker.js?url";
 import sqliteWasmUrl from "sql.js-httpvfs/dist/sql-wasm.wasm?url";
+import { addressBucket, addressKey } from "./addresses.ts";
 import { parseWordList, type WordList } from "./suggestions.ts";
 import { toFtsQuery } from "./query.ts";
 
@@ -31,6 +32,8 @@ export interface SearchIndex {
   count(query: string, filters: Filters): Promise<number>;
   rankedIds(query: string, filters: Filters, offset: number, limit: number): Promise<number[]>;
   fetchDocument(id: number): Promise<ArchivedDocument>;
+  /** The id of the document archived at this address, or that it redirects to */
+  lookupAddress(address: string): Promise<number | null>;
   loadWordList(): Promise<WordList>;
 }
 
@@ -160,6 +163,19 @@ export async function openSearchIndex(baseUrl: string): Promise<SearchIndex> {
         documentCache.delete(documentCache.keys().next().value!);
       }
       return loading;
+    },
+
+    async lookupAddress(address) {
+      const key = addressKey(address);
+      if (!key) return null;
+      try {
+        const ids = JSON.parse(
+          await fetchGzipText(`${base}urls/${await addressBucket(key)}.json.gz`)
+        ) as Record<string, number>;
+        return Object.hasOwn(ids, key) ? ids[key] : null;
+      } catch {
+        return null;
+      }
     },
 
     loadWordList() {

@@ -1,3 +1,4 @@
+import { looksLikeAddress } from "./addresses.ts";
 import { buildExcerpt, queryStems, removeStopWords, type ExcerptPart } from "./query.ts";
 import type { ArchivedDocument, Filters, SearchIndex } from "./search-index.ts";
 import { suggestCorrection } from "./suggestions.ts";
@@ -68,7 +69,27 @@ export async function searchArchive(
     return suggestCorrection(query, await index.loadWordList());
   }
 
+  async function findByAddress(address: string): Promise<SearchOutcome | null> {
+    const id = await index.lookupAddress(address);
+    if (id === null) return null;
+    const { text, ...document } = await index.fetchDocument(id);
+    if (filters.type?.length && !filters.type.includes(document.type)) return null;
+    return {
+      query: address,
+      correctedFrom: null,
+      ignoredWords: [],
+      total: 1,
+      results: [{ ...document, id, excerpt: buildExcerpt(text, new Set()) }],
+      fetchResults: async () => [],
+      suggestion: Promise.resolve(null)
+    };
+  }
+
   const query = typedQuery.trim();
+  if (looksLikeAddress(query)) {
+    const found = await findByAddress(query).catch(() => null);
+    if (found) return found;
+  }
   const outcome = await runQuery(query);
 
   if (outcome.total === 0) {

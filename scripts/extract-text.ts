@@ -340,6 +340,25 @@ function finalDestination(url: string, redirects: Map<string, string>): string |
   return current === url ? null : current;
 }
 
+/** Maps each redirect destination, under both schemes, to the listed pages that redirect to it */
+function redirectSourcesByDestination(
+  waczSummaries: WaczSummary[],
+  redirects: Map<string, string>
+): Map<string, Set<string>> {
+  const sourcesByDestination = new Map<string, Set<string>>();
+  for (const summary of waczSummaries) {
+    for (const url of summary.pageUrls) {
+      const destination = finalDestination(url, redirects);
+      if (!destination) continue;
+      for (const variant of schemeVariants(destination)) {
+        if (!sourcesByDestination.has(variant)) sourcesByDestination.set(variant, new Set());
+        sourcesByDestination.get(variant)!.add(url);
+      }
+    }
+  }
+  return sourcesByDestination;
+}
+
 async function mergeResults(
   tasks: PlannedTask[],
   results: TaskResult[],
@@ -353,6 +372,7 @@ async function mergeResults(
   const outputFile = createWriteStream(outputPath);
   output.pipe(outputFile);
 
+  const sourcesByDestination = redirectSourcesByDestination(waczSummaries, redirects);
   const extractedUrls = new Set<string>();
   for (const task of tasks) {
     const lines = createInterface({
@@ -374,6 +394,14 @@ async function mergeResults(
       if (redirectedFrom) count("extracted: redirect destinations");
       if (documentRecord.type === "HTML") count(`HTML content taken from ${contentSource}`);
       else if (!documentRecord.text) count("PDFs with no text layer");
+      const ownAddresses = schemeVariants(documentRecord.url);
+      const redirectSources = [...(sourcesByDestination.get(documentRecord.url) ?? [])].filter(
+        (source) => !ownAddresses.includes(source)
+      );
+      if (redirectSources.length) {
+        documentRecord.redirectSources = redirectSources;
+        count("documents with redirect sources");
+      }
       if (!output.write(JSON.stringify(documentRecord) + "\n")) await once(output, "drain");
     }
   }
