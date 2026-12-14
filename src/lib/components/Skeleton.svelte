@@ -6,6 +6,6 @@
 </script>
 
 <div
-  class="bg-neutral-300 motion-safe:animate-pulse {rounding} {className}"
+  class="bg-neutral-400 motion-safe:animate-pulse {rounding} {className}"
   aria-hidden="true"
 ></div>
