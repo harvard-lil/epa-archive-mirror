@@ -4,7 +4,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import type { ResolvedPathname } from "$app/types";
-  import { ArrowLeft, LoaderCircle } from "@lucide/svelte";
+  import { ArrowLeft, Check, Copy, LoaderCircle } from "@lucide/svelte";
   import { viewerUrl } from "#lib/search/search-url.ts";
 
   interface Props {
@@ -39,6 +39,9 @@
   // Fails open if ReplayWeb.page's frames ever change shape and the archived page can't be found
   const maximumLoadingSeconds = 90;
   const missingPageRedirectSeconds = 5;
+  let urlCopied = $state(false);
+  let urlCopiedTimer: ReturnType<typeof setTimeout> | undefined;
+  const copiedConfirmationSeconds = 2;
   let documentAtLoadStart: Document | null = null;
   let loadStartedUnreadable = false;
   let loadStartedAt = 0;
@@ -72,6 +75,17 @@
   }
 
   // Shallow, so the props and the replay stay as they are; the frame's own history entries handle Back
+  async function copyShownUrl() {
+    try {
+      await navigator.clipboard.writeText(shownUrl);
+    } catch {
+      return;
+    }
+    urlCopied = true;
+    clearTimeout(urlCopiedTimer);
+    urlCopiedTimer = setTimeout(() => (urlCopied = false), copiedConfirmationSeconds * 1000);
+  }
+
   function showInAddressBar(replayed: ReplayLocation) {
     const capture = replayed.ts && /^\d+$/.test(replayed.ts) ? replayed.ts : undefined;
     // A linked page may be in another WACZ, so the hint only applies to the page first opened
@@ -353,7 +367,23 @@
       <p
         class="flex min-w-0 flex-1 items-baseline justify-between gap-6 max-sm:basis-full max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
       >
-        <span class="truncate font-mono text-xs" title={shownUrl}>{shownUrl}</span>
+        <span class="flex min-w-0 items-center gap-2">
+          <span class="truncate font-mono text-xs" title={shownUrl}>{shownUrl}</span>
+          <button
+            type="button"
+            class="shrink-0 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-100"
+            title={urlCopied ? "Copied" : "Copy address"}
+            aria-label="Copy address"
+            onclick={copyShownUrl}
+          >
+            {#if urlCopied}
+              <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+            {:else}
+              <Copy size={14} strokeWidth={2.5} aria-hidden="true" />
+            {/if}
+          </button>
+          <span class="sr-only" role="status">{urlCopied ? "Address copied" : ""}</span>
+        </span>
         {#if captureDate && !notCaptured}
           <span class="shrink-0 text-xs"><b>Captured:</b> {captureDate}</span>
         {/if}
