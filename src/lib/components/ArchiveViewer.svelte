@@ -4,7 +4,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import type { ResolvedPathname } from "$app/types";
-  import { ArrowLeft, Check, Copy, LoaderCircle } from "@lucide/svelte";
+  import { ArrowLeft, Check, Copy, Download, LoaderCircle } from "@lucide/svelte";
   import { viewerUrl } from "#lib/search/search-url.ts";
 
   interface Props {
@@ -42,6 +42,9 @@
   let urlCopied = $state(false);
   let urlCopiedTimer: ReturnType<typeof setTimeout> | undefined;
   const copiedConfirmationSeconds = 2;
+  // The replay address of the original file, when the page shown is a PDF
+  let pdfAddress = $state<string | null>(null);
+  let pdfDownloading = $state(false);
   let documentAtLoadStart: Document | null = null;
   let loadStartedUnreadable = false;
   let loadStartedAt = 0;
@@ -53,6 +56,7 @@
   const downloadClickWindowMs = 2000;
   let downloadClickedAt = 0;
   const documentsWithClickListener = new WeakSet<Document>();
+  let clickedLinkUrl: string | null = null;
 
   const replayBase = resolve("/replay/[file]", { file: "sw.js" }).replace(/sw\.js$/, "");
 
@@ -84,6 +88,77 @@
     urlCopied = true;
     clearTimeout(urlCopiedTimer);
     urlCopiedTimer = setTimeout(() => (urlCopied = false), copiedConfirmationSeconds * 1000);
+  }
+
+  // The id_ form of a replay address serves the file exactly as captured, without the replay's rewriting
+  function originalFileAddress(replayAddress: string): string {
+    return replayAddress.replace(/mp_\//, "id_/");
+  }
+
+  // Firefox hides where an unreadable frame went, so the link clicked last is the likeliest address
+  function unreadableFrameAddresses(frame: HTMLIFrameElement): string[] {
+    const shown = replayLocation ?? { url, ts };
+    const collectionPrefix = frame.src.match(/^.*?\/w\/[^/]+\//)?.[0];
+    if (!collectionPrefix) return [];
+    const capture = shown.ts ?? "";
+    const addresses = clickedLinkUrl ? [`${collectionPrefix}${capture}id_/${clickedLinkUrl}`] : [];
+    if (frame.src.endsWith(`mp_/${shown.url}`)) addresses.push(originalFileAddress(frame.src));
+    else addresses.push(`${collectionPrefix}${capture}id_/${shown.url}`);
+    return addresses;
+  }
+
+  async function findPdfAddress(): Promise<string | null> {
+    const appWindow = replayFrame?.contentWindow;
+    const frame = findReplayFrame(replayFrame?.contentDocument);
+    if (!appWindow || !frame) return null;
+    const replayedDocument = readableDocument(frame);
+    if (replayedDocument) {
+      const isPdf =
+        replayedDocument.contentType === "application/pdf" &&
+        replayedDocument.location.pathname.includes("mp_/");
+      return isPdf ? originalFileAddress(replayedDocument.location.href) : null;
+    }
+    for (const address of unreadableFrameAddresses(frame)) {
+      const response = await appWindow.fetch(address, { method: "HEAD" });
+      if (response.ok && response.headers.get("content-type")?.startsWith("application/pdf")) {
+        return address;
+      }
+    }
+    return null;
+  }
+
+  function pdfFileName(fileAddress: string): string {
+    const archivedPath = fileAddress.slice(fileAddress.indexOf("id_/") + "id_/".length);
+    const lastSegment = archivedPath.split(/[?#]/)[0].split("/").pop() ?? "";
+    let name = lastSegment;
+    try {
+      name = decodeURIComponent(lastSegment);
+    } catch {
+      // Keep the encoded name when it isn't valid percent-encoding
+    }
+    if (!name) return "document.pdf";
+    return /\.pdf$/i.test(name) ? name : `${name}.pdf`;
+  }
+
+  // Fetched through the replay app's window, since only its requests reach the replay's service worker
+  async function downloadPdf() {
+    const appWindow = replayFrame?.contentWindow;
+    if (!pdfAddress || !appWindow || pdfDownloading) return;
+    pdfDownloading = true;
+    try {
+      const response = await appWindow.fetch(pdfAddress);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const fileAddress = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = fileAddress;
+      link.download = pdfFileName(pdfAddress);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(fileAddress), 60_000);
+    } catch (error) {
+      console.error("Could not download the PDF", error);
+    } finally {
+      pdfDownloading = false;
+    }
   }
 
   function showInAddressBar(replayed: ReplayLocation) {
@@ -161,13 +236,14 @@
     }
   }
 
-  function watchForDownloadClicks(replayedDocument: Document) {
+  function watchLinkClicks(replayedDocument: Document) {
     if (documentsWithClickListener.has(replayedDocument)) return;
     documentsWithClickListener.add(replayedDocument);
     const onClick = (event: Event) => {
       // The page lives in another frame, so its elements aren't instances of this window's classes
       const link = (event.target as Element | null)?.closest?.("a");
       if (!link) return;
+      clickedLinkUrl = link.href;
       try {
         const path = new URL(link.href).pathname;
         if (link.hasAttribute("download") || downloadExtensions.test(path)) {
@@ -311,10 +387,25 @@
         replayedDocument !== documentAtLoadStart &&
         replayedDocument.readyState === "complete";
       const tooLong = Date.now() - loadStartedAt > maximumLoadingSeconds * 1000;
-      if (newPageLoaded && replayedDocument) watchForDownloadClicks(replayedDocument);
+      if (newPageLoaded && replayedDocument) {
+        clickedLinkUrl = null;
+        watchLinkClicks(replayedDocument);
+      }
       if (newPageLoaded || unreadableContentShown || tooLong) pageLoading = false;
     }, 250);
     return () => clearInterval(timer);
+  });
+
+  $effect(() => {
+    pdfAddress = null;
+    if (pageLoading || missingUrl !== null) return;
+    void replayLocation;
+    let current = true;
+    findPdfAddress().then(
+      (address) => current && (pdfAddress = address),
+      () => {}
+    );
+    return () => (current = false);
   });
 
   $effect(() => {
@@ -371,7 +462,7 @@
           <span class="truncate font-mono text-xs" title={shownUrl}>{shownUrl}</span>
           <button
             type="button"
-            class="shrink-0 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-100"
+            class="shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-100"
             title={urlCopied ? "Copied" : "Copy address"}
             aria-label="Copy address"
             onclick={copyShownUrl}
@@ -384,8 +475,33 @@
           </button>
           <span class="sr-only" role="status">{urlCopied ? "Address copied" : ""}</span>
         </span>
-        {#if captureDate && !notCaptured}
-          <span class="shrink-0 text-xs"><b>Captured:</b> {captureDate}</span>
+        {#if (captureDate && !notCaptured) || pdfAddress}
+          <span class="flex shrink-0 items-center gap-2">
+            {#if captureDate && !notCaptured}
+              <span class="text-xs"><b>Captured:</b> {captureDate}</span>
+            {/if}
+            {#if pdfAddress}
+              <button
+                type="button"
+                class="shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-100"
+                title="Download file"
+                aria-label="Download file"
+                aria-busy={pdfDownloading}
+                onclick={downloadPdf}
+              >
+                {#if pdfDownloading}
+                  <LoaderCircle
+                    size={14}
+                    strokeWidth={2.5}
+                    class="motion-safe:animate-spin"
+                    aria-hidden="true"
+                  />
+                {:else}
+                  <Download size={14} strokeWidth={2.5} aria-hidden="true" />
+                {/if}
+              </button>
+            {/if}
+          </span>
         {/if}
       </p>
     {/if}
