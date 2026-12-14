@@ -154,7 +154,7 @@
   />
 
   {#if indexError}
-    <p class="mt-4 rounded-lg border border-red-700 bg-red-50 px-4 py-3 text-sm text-red-900">
+    <p class="mt-4 rounded-lg border border-red-800 bg-red-100 px-4 py-3 text-sm text-red-800">
       Could not load the search index: {indexError}
     </p>
   {:else}
@@ -164,7 +164,7 @@
   {/if}
 
   {#if searchError}
-    <p class="mt-6 rounded-lg border border-red-700 bg-red-50 px-4 py-3 text-sm text-red-900">
+    <p class="mt-6 rounded-lg border border-red-800 bg-red-100 px-4 py-3 text-sm text-red-800">
       Search failed: {searchError}
     </p>
   {/if}

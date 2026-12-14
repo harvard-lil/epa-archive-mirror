@@ -339,7 +339,7 @@
 
 <div class="fixed inset-0 flex flex-col bg-neutral-100">
   <header
-    class="bg-epa-blue selection:text-epa-blue flex shrink-0 items-center gap-6 border-b-2 border-neutral-800 px-4 py-3 text-sm text-neutral-100 selection:bg-neutral-100"
+    class="bg-epa-blue selection:text-epa-blue flex shrink-0 items-center gap-6 border-b-2 border-neutral-800 px-4 py-3 text-sm text-neutral-100 selection:bg-neutral-100 max-sm:flex-wrap max-sm:gap-y-2"
   >
     <a
       class="flex shrink-0 items-center gap-1.5 font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-neutral-100 motion-safe:transition-colors"
@@ -350,10 +350,12 @@
       <h1>EPA Archive Mirror</h1>
     </a>
     {#if isWebAddress}
-      <p class="flex min-w-0 flex-1 items-baseline justify-between gap-6">
+      <p
+        class="flex min-w-0 flex-1 items-baseline justify-between gap-6 max-sm:basis-full max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
+      >
         <span class="truncate font-mono text-xs" title={shownUrl}>{shownUrl}</span>
         {#if captureDate && !notCaptured}
-          <span class="shrink-0 text-xs max-md:hidden"><b>Captured:</b> {captureDate}</span>
+          <span class="shrink-0 text-xs"><b>Captured:</b> {captureDate}</span>
         {/if}
       </p>
     {/if}

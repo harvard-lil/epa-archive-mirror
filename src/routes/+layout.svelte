@@ -19,12 +19,16 @@
 </svelte:head>
 
 <!-- The page renders in one place, so it isn't recreated when switching between search and viewer -->
-<main class={viewingCapture ? undefined : "mx-auto my-10 w-full max-w-xl grow px-5 xl:px-0"}>
+<main
+  class={viewingCapture ? undefined : "mx-auto my-10 w-full max-w-xl grow px-5 max-sm:my-5 xl:px-0"}
+>
   {#if !viewingCapture}
-    <h1 class="text-epa-blue mb-6 text-5xl font-bold tracking-tighter">
+    <h1 class="text-epa-blue mb-6 text-5xl font-bold tracking-tighter max-sm:mb-2 max-sm:text-3xl">
       <a href={resolve("/")}>EPA Archive Mirror</a>
     </h1>
-    <p class="text-epa-blue mb-8 text-xl font-normal tracking-tight hyphens-auto">
+    <p
+      class="text-epa-blue mb-8 text-xl font-normal tracking-tight hyphens-auto max-sm:mb-5 max-sm:text-sm"
+    >
       This is a mirror of the U.S. Environmental Protection Agency’s Web Archive, captured in
       October–December 2026 by the <a
         class="underline"
@@ -41,9 +45,9 @@
 
 {#if !viewingCapture}
   <footer class="bg-epa-blue selection:text-epa-blue selection:bg-neutral-100">
-    <div class="mx-auto my-0 max-w-xl px-5 py-10 text-sm xl:px-0">
+    <div class="mx-auto my-0 max-w-xl px-5 py-10 text-sm max-sm:py-5 xl:px-0">
       <p class="text-neutral-100">Developed and maintained by the</p>
-      <div>
+      <div class="my-1.5">
         <a
           href="https://lil.law.harvard.edu/our-work/public-data-project/"
           title="Public Data Project"
@@ -65,9 +69,7 @@
           href="https://github.com/webrecorder/replayweb.page/tree/v{__REPLAYWEBPAGE_VERSION__}"
           >source</a
         >) by Webrecorder, unmodified, under the
-        <a class="underline" href="https://www.gnu.org/licenses/agpl-3.0.html">
-          GNU Affero General Public License 3.0
-        </a>.
+        <a class="underline" href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL 3.0</a>.
       </p>
     </div>
   </footer>
