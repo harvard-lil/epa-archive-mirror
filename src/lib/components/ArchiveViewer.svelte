@@ -57,6 +57,9 @@
   let downloadClickedAt = 0;
   const documentsWithClickListener = new WeakSet<Document>();
   let clickedLinkUrl: string | null = null;
+  let replayedFrameLoads = $state(0);
+  // Set while the header shows a PDF, whose leaving the replay app doesn't report either
+  let locationFromPdf = false;
 
   const replayBase = resolve("/replay/[file]", { file: "sw.js" }).replace(/sw\.js$/, "");
 
@@ -107,24 +110,46 @@
     return addresses;
   }
 
-  async function findPdfAddress(): Promise<string | null> {
+  // The replay's Date header is the capture time, which can differ from the time in the address
+  function replayedLocation(fileAddress: string, capturedAt: string | null): ReplayLocation {
+    const [, addressTimestamp, archivedUrl] = fileAddress.match(/\/(\d*)id_\/(.*)$/) ?? [];
+    const captureTime = capturedAt ? new Date(capturedAt) : null;
+    const capturedTimestamp =
+      captureTime && !isNaN(captureTime.getTime())
+        ? captureTime.toISOString().replace(/\D/g, "").slice(0, 14)
+        : undefined;
+    return { url: archivedUrl, ts: capturedTimestamp ?? (addressTimestamp || undefined) };
+  }
+
+  async function findPdf(): Promise<{ address: string; location: ReplayLocation } | null> {
     const appWindow = replayFrame?.contentWindow;
     const frame = findReplayFrame(replayFrame?.contentDocument);
     if (!appWindow || !frame) return null;
     const replayedDocument = readableDocument(frame);
+    let candidates: string[];
     if (replayedDocument) {
       const isPdf =
         replayedDocument.contentType === "application/pdf" &&
         replayedDocument.location.pathname.includes("mp_/");
-      return isPdf ? originalFileAddress(replayedDocument.location.href) : null;
+      if (!isPdf) return null;
+      candidates = [originalFileAddress(replayedDocument.location.href)];
+    } else {
+      candidates = unreadableFrameAddresses(frame);
     }
-    for (const address of unreadableFrameAddresses(frame)) {
+    for (const address of candidates) {
       const response = await appWindow.fetch(address, { method: "HEAD" });
       if (response.ok && response.headers.get("content-type")?.startsWith("application/pdf")) {
-        return address;
+        return { address, location: replayedLocation(address, response.headers.get("date")) };
       }
     }
     return null;
+  }
+
+  function readableFrameLocation(): ReplayLocation | null {
+    const replayedDocument = readableDocument(findReplayFrame(replayFrame?.contentDocument));
+    if (!replayedDocument?.location.pathname.includes("mp_/")) return null;
+    const replayAddress = replayedDocument.location.href.split("#")[0];
+    return replayedLocation(originalFileAddress(replayAddress), null);
   }
 
   function pdfFileName(fileAddress: string): string {
@@ -347,6 +372,7 @@
         // Any other page means the visitor has moved on
         missingUrl = null;
         replayLocation = { url: message.url, ts: message.ts };
+        locationFromPdf = false;
         showInAddressBar(replayLocation);
       } else if (message.type === "page-loading" && message.loading) {
         // Its "finished" signal fires on a timer during slow loads, so the frames are checked instead
@@ -371,7 +397,15 @@
     const timer = setInterval(() => {
       const replayed = findReplayFrame(frame.contentDocument);
       if (replayed && !framesWithLoadListener.has(replayed)) {
-        replayed.addEventListener("load", () => (lastReplayFrameLoad = Date.now()));
+        replayed.addEventListener("load", () => {
+          lastReplayFrameLoad = Date.now();
+          replayedFrameLoads++;
+          const loadedDocument = readableDocument(replayed);
+          if (loadedDocument) {
+            clickedLinkUrl = null;
+            watchLinkClicks(loadedDocument);
+          }
+        });
         framesWithLoadListener.add(replayed);
       }
       const replayedDocument = readableDocument(replayed);
@@ -396,14 +430,27 @@
     return () => clearInterval(timer);
   });
 
+  // The replay app reports no navigation to or from a PDF, so the header and address bar are updated here
   $effect(() => {
-    pdfAddress = null;
-    if (pageLoading || missingUrl !== null) return;
+    if (pageLoading || missingUrl !== null) {
+      pdfAddress = null;
+      return;
+    }
     void replayLocation;
+    void replayedFrameLoads;
     let current = true;
-    findPdfAddress().then(
-      (address) => current && (pdfAddress = address),
-      () => {}
+    findPdf().then(
+      (pdf) => {
+        if (!current) return;
+        pdfAddress = pdf?.address ?? null;
+        const location = pdf?.location ?? (locationFromPdf ? readableFrameLocation() : null);
+        locationFromPdf = pdf !== null;
+        if (location && location.url !== (replayLocation?.url ?? url)) {
+          replayLocation = location;
+          showInAddressBar(location);
+        }
+      },
+      () => current && (pdfAddress = null)
     );
     return () => (current = false);
   });
