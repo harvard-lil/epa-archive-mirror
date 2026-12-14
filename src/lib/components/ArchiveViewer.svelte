@@ -418,8 +418,10 @@
               class="text-epa-blue motion-safe:animate-spin"
               aria-hidden="true"
             />
+            <p class="font-bold text-balance">
+              This resource was not found in the EPA's archive. Redirecting to the live URL:
+            </p>
             <p>
-              <b>This resource is not part of the archive. Redirecting to the live URL:</b><br />
               <a class="break-all underline" href={missingUrl} rel="external">{missingUrl}</a>
             </p>
           </div>
