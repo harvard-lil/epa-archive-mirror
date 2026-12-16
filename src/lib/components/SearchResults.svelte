@@ -28,7 +28,9 @@
 <div class="space-y-4 text-sm">
   {#if outcome.correctedFrom}
     <p>
-      Showing results for {outcome.query}. Search instead for
+      Showing results for <a class="underline" href={searchUrl(outcome.query, filters, true)}
+        >{outcome.query}</a
+      >. Search instead for
       <a class="underline" href={searchUrl(outcome.correctedFrom, filters, true)}
         >{outcome.correctedFrom}</a
       >?
@@ -47,7 +49,7 @@
 
   <p>
     {outcome.total.toLocaleString()}
-    {outcome.total === 1 ? "result" : "results"}:
+    {outcome.total === 1 ? "result" : "results"}
   </p>
 </div>
 <ol>
