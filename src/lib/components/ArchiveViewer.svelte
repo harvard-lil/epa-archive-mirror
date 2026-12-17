@@ -62,6 +62,8 @@
   let locationFromPdf = false;
 
   const replayBase = resolve("/replay/[file]", { file: "sw.js" }).replace(/sw\.js$/, "");
+  // Injected scripts load from <replay>/static/proxy/, so this resolves to <replay>/static/
+  const replayConfig = JSON.stringify({ injectScripts: ["../suppress-dialogs.js"] });
 
   const isWebAddress = $derived(isHttpAddress(url));
   const shownUrl = $derived(missingUrl ?? replayLocation?.url ?? url);
@@ -212,7 +214,7 @@
     const settings = new URLSearchParams({
       source: collectionSource ?? new URL(ARCHIVE_COLLECTION_URL, location.href).href,
       customColl: "",
-      config: "",
+      config: replayConfig,
       basePageUrl: new URL(resolve("/"), location.href).href,
       baseUrlSourcePrefix: "https://replayweb.page/",
       embed: "replayonly"
@@ -298,7 +300,8 @@
       const collection = JSON.parse(text) as {
         resources?: { name?: string; hash?: string }[];
       };
-      source.searchParams.set("v", await fingerprint(text));
+      // The stored collection keeps the config it was added with, so a config change needs a new address
+      source.searchParams.set("v", await fingerprint(text + replayConfig));
       // Hashes identify WACZs in replay addresses; without them ReplayWeb.page searches every WACZ instead
       const waczHashes = new Map(
         (collection.resources ?? []).flatMap((resource) =>
