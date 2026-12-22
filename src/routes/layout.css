@@ -17,6 +17,10 @@
     font-size: 20px;
   }
 
+  html[data-opening-viewer] :is(main, footer) {
+    visibility: hidden;
+  }
+
   body {
     @apply flex min-h-dvh flex-col;
     @apply bg-neutral-100 text-neutral-800;

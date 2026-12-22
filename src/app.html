@@ -4,6 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="text-scale" content="scale" />
+    <script>
+      // Hide the prerendered search page until the app replaces it with the viewer
+      if (new URLSearchParams(location.search).has("url")) {
+        document.documentElement.dataset.openingViewer = "";
+      }
+    </script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover">

@@ -55,8 +55,54 @@ async function fetchGzipText(url: string): Promise<string> {
   ).text();
 }
 
+function indexBase(baseUrl: string): string {
+  return baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+}
+
+async function lookupAddressId(baseUrl: string, address: string): Promise<number | null> {
+  const key = addressKey(address);
+  if (!key) return null;
+  try {
+    const ids = JSON.parse(
+      await fetchGzipText(`${indexBase(baseUrl)}urls/${await addressBucket(key)}.json.gz`)
+    ) as Record<string, number>;
+    return Object.hasOwn(ids, key) ? ids[key] : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchArchivedDocument(baseUrl: string, id: number): Promise<ArchivedDocument> {
+  const text = await fetchGzipText(
+    `${indexBase(baseUrl)}documents/${Math.floor(id / 1000)}/${id}.json.gz`
+  );
+  return JSON.parse(text) as ArchivedDocument;
+}
+
+export interface ArchivedCapture {
+  /** File name of the WACZ holding the document */
+  wacz: string;
+  /** Left out when the address redirects, since the time is the destination's */
+  timestamp?: string;
+}
+
+/** Where and when an address was captured, read from the index's files without opening the database */
+export async function findCapture(
+  baseUrl: string,
+  address: string
+): Promise<ArchivedCapture | null> {
+  const id = await lookupAddressId(baseUrl, address);
+  if (id === null) return null;
+  const document = await fetchArchivedDocument(baseUrl, id);
+  const sameAddress = addressKey(document.url) === addressKey(address);
+  return {
+    wacz: document.wacz.split("/").at(-1)!,
+    ...(sameAddress ? { timestamp: document.timestamp } : {})
+  };
+}
+
 export async function openSearchIndex(baseUrl: string): Promise<SearchIndex> {
-  const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  const base = indexBase(baseUrl);
   const { createDbWorker } = await import("sql.js-httpvfs");
   const worker = await createDbWorker(
     [
@@ -154,9 +200,7 @@ export async function openSearchIndex(baseUrl: string): Promise<SearchIndex> {
         documentCache.set(id, cached);
         return cached;
       }
-      const loading = fetchGzipText(`${base}documents/${Math.floor(id / 1000)}/${id}.json.gz`).then(
-        (text) => JSON.parse(text) as ArchivedDocument
-      );
+      const loading = fetchArchivedDocument(base, id);
       documentCache.set(id, loading);
       loading.catch(() => documentCache.delete(id));
       if (documentCache.size > documentCacheSize) {
@@ -165,17 +209,8 @@ export async function openSearchIndex(baseUrl: string): Promise<SearchIndex> {
       return loading;
     },
 
-    async lookupAddress(address) {
-      const key = addressKey(address);
-      if (!key) return null;
-      try {
-        const ids = JSON.parse(
-          await fetchGzipText(`${base}urls/${await addressBucket(key)}.json.gz`)
-        ) as Record<string, number>;
-        return Object.hasOwn(ids, key) ? ids[key] : null;
-      } catch {
-        return null;
-      }
+    lookupAddress(address) {
+      return lookupAddressId(base, address);
     },
 
     loadWordList() {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import "./layout.css";
+  import { onMount } from "svelte";
   import favicon from "#lib/assets/favicon.svg";
 
   import { browser } from "$app/env";
@@ -11,6 +12,9 @@
 
   // The archive viewer fills the window, so it goes without the site header and footer
   const viewingCapture = $derived(browser && page.url.searchParams.has("url"));
+
+  // Reveal the page now that it shows what the address asks for, as app.html hid it until then
+  onMount(() => delete document.documentElement.dataset.openingViewer);
 </script>
 
 <svelte:head>

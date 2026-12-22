@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { ARCHIVE_COLLECTION_URL } from "$app/env/public";
+  import { onMount, untrack } from "svelte";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { ARCHIVE_COLLECTION_URL, SEARCH_INDEX_URL } from "$app/env/public";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import type { ResolvedPathname } from "$app/types";
   import { ArrowLeft, Check, Copy, Download, LoaderCircle } from "@lucide/svelte";
+  import { findCapture, type ArchivedCapture } from "#lib/search/search-index.ts";
   import { viewerUrl } from "#lib/search/search-url.ts";
 
   interface Props {
@@ -60,6 +62,10 @@
   let replayedFrameLoads = $state(0);
   // Set while the header shows a PDF, whose leaving the replay app doesn't report either
   let locationFromPdf = false;
+  // Fill in a missing capture time or WACZ from the search index; null when the address isn't indexed
+  const foundCaptures = new SvelteMap<string, ArchivedCapture | null>();
+  const captureLookupsStarted = new SvelteSet<string>();
+  const captureLookupSeconds = 3;
 
   const replayBase = resolve("/replay/[file]", { file: "sw.js" }).replace(/sw\.js$/, "");
   // Injected scripts load from <replay>/static/proxy/, so this resolves to <replay>/static/
@@ -68,7 +74,34 @@
   const isWebAddress = $derived(isHttpAddress(url));
   const shownUrl = $derived(missingUrl ?? replayLocation?.url ?? url);
   const notCaptured = $derived(missingUrl !== null);
-  const captureDate = $derived(formatCaptureDate(replayLocation?.ts ?? ts));
+  const shownLocation = $derived(replayLocation ?? { url, ts });
+  const captureDate = $derived(formatCaptureDate(knownTimestamp(shownLocation)));
+  const initialCapture = $derived(foundCaptures.get(url));
+  const replayWacz = $derived(wacz ?? initialCapture?.wacz);
+  // Wait for a missing WACZ, so the frame's address doesn't change once it has loaded
+  const readyToReplay = $derived(loaded && (wacz !== undefined || initialCapture !== undefined));
+
+  function reportedTimestamp(location: ReplayLocation): string | undefined {
+    if (location.ts && /^\d+$/.test(location.ts)) return location.ts;
+    if (location.url === url && ts && /^\d+$/.test(ts)) return ts;
+    return undefined;
+  }
+
+  function knownTimestamp(location: ReplayLocation): string | undefined {
+    return reportedTimestamp(location) ?? foundCaptures.get(location.url)?.timestamp;
+  }
+
+  function lookUpCapture(address: string) {
+    if (captureLookupsStarted.has(address)) return;
+    captureLookupsStarted.add(address);
+    const timeout = new Promise<null>((resolveTimeout) =>
+      setTimeout(() => resolveTimeout(null), captureLookupSeconds * 1000)
+    );
+    // Keep only the first answer, so a late one can't change the frame's address
+    Promise.race([findCapture(SEARCH_INDEX_URL, address).catch(() => null), timeout]).then(
+      (capture) => foundCaptures.set(address, capture)
+    );
+  }
 
   function isHttpAddress(address: string): boolean {
     try {
@@ -189,9 +222,8 @@
   }
 
   function showInAddressBar(replayed: ReplayLocation) {
-    const capture = replayed.ts && /^\d+$/.test(replayed.ts) ? replayed.ts : undefined;
-    // A linked page may be in another WACZ, so the hint only applies to the page first opened
-    const address = viewerUrl(replayed.url, capture, replayed.url === url ? wacz : undefined);
+    const waczName = replayed.url === url ? replayWacz : foundCaptures.get(replayed.url)?.wacz;
+    const address = viewerUrl(replayed.url, knownTimestamp(replayed), waczName);
     if (address === location.pathname + location.search) return;
     void goto(address, { shallow: true, replace: true });
   }
@@ -219,7 +251,7 @@
       baseUrlSourcePrefix: "https://replayweb.page/",
       embed: "replayonly"
     });
-    const waczHash = wacz ? waczHashes.get(wacz) : undefined;
+    const waczHash = replayWacz ? waczHashes.get(replayWacz) : undefined;
     const page = new URLSearchParams({
       url,
       ...(ts && /^\d+$/.test(ts) ? { ts } : {}),
@@ -354,6 +386,26 @@
     replayLocation = null;
     missingUrl = null;
     startLoading();
+  });
+
+  $effect(() => {
+    if (isWebAddress && !(wacz && reportedTimestamp({ url, ts }))) {
+      untrack(() => lookUpCapture(url));
+    }
+  });
+
+  // Linked pages, and PDFs especially, often arrive without a capture time
+  $effect(() => {
+    const shown = shownLocation;
+    if (missingUrl !== null || !isHttpAddress(shown.url) || reportedTimestamp(shown)) return;
+    untrack(() => lookUpCapture(shown.url));
+  });
+
+  // Add what the lookups found, so a copied or shared address is complete
+  $effect(() => {
+    const shown = shownLocation;
+    if (missingUrl !== null || !foundCaptures.has(shown.url)) return;
+    untrack(() => showInAddressBar(shown));
   });
 
   // The replay app reports navigation and loading to the page that frames it
@@ -530,7 +582,7 @@
             <span class="text-xs">
               {#if captureDate}
                 <b>Captured:</b> {captureDate}
-              {:else if !pageLoading}
+              {:else if !pageLoading && foundCaptures.has(shownLocation.url)}
                 <b>Captured:</b> date not recorded
               {/if}
             </span>
@@ -567,7 +619,7 @@
     <p class="p-4">Could not load the archive viewer: {loadError}</p>
   {:else}
     <div class="relative min-h-0 flex-1">
-      {#if loaded}
+      {#if readyToReplay}
         <iframe
           bind:this={replayFrame}
           class="absolute inset-0 h-full w-full border-0 bg-neutral-100"
