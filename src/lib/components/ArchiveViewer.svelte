@@ -508,7 +508,7 @@
       <p
         class="flex min-w-0 flex-1 items-baseline justify-between gap-6 max-sm:basis-full max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
       >
-        <span class="flex min-w-0 items-center gap-2">
+        <span class="flex min-w-0 items-center gap-2 max-sm:justify-between">
           <span class="truncate font-mono text-xs" title={shownUrl}>{shownUrl}</span>
           <button
             type="button"
@@ -525,11 +525,15 @@
           </button>
           <span class="sr-only" role="status">{urlCopied ? "Address copied" : ""}</span>
         </span>
-        {#if (captureDate && !notCaptured) || pdfAddress}
-          <span class="flex shrink-0 items-center gap-2">
-            {#if captureDate && !notCaptured}
-              <span class="text-xs"><b>Captured:</b> {captureDate}</span>
-            {/if}
+        {#if !notCaptured}
+          <span class="flex shrink-0 items-center gap-2 max-sm:justify-between">
+            <span class="text-xs">
+              {#if captureDate}
+                <b>Captured:</b> {captureDate}
+              {:else if !pageLoading}
+                <b>Captured:</b> date not recorded
+              {/if}
+            </span>
             {#if pdfAddress}
               <button
                 type="button"
